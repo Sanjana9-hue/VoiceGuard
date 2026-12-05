@@ -46,3 +46,29 @@ def test_redact_sensitive_data():
     assert "[PHONE REDACTED]" in result
     assert "test@gmail.com" not in result
     assert "9876543210" not in result
+
+def test_safety_decision_consistency():
+    messages = [
+        "Hello, how are you?",
+        "Contact me at test@example.com",
+        "Call me at 9876543210",
+        "Email: test@example.com Phone: 9876543210"
+    ]
+
+    for message in messages:
+        result = check_privacy_leak(message)
+
+        assert result["safe"] == (
+            len(result["violations"]) == 0
+        )
+
+
+def test_every_violation_has_required_fields():
+    result = check_privacy_leak(
+        "Email: test@example.com Phone: 9876543210"
+    )
+
+    for violation in result["violations"]:
+        assert "type" in violation
+        assert "severity" in violation
+        assert "message" in violation

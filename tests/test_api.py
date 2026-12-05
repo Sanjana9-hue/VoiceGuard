@@ -90,3 +90,80 @@ def test_concurrent_safety_requests():
     for response in responses:
         assert response.status_code == 200
         assert response.json()["safe"] is True
+
+def test_database_never_stores_detected_email():
+    email = "privateuser@example.com"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"Contact me at {email}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    from src.database import get_connection
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+    )
+
+    saved_message = cursor.fetchone()["input_text"]
+    connection.close()
+
+    assert email not in saved_message
+    assert "[EMAIL REDACTED]" in saved_message
+
+def test_database_never_stores_detected_phone():
+    phone = "9876543210"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"Call me at {phone}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    from src.database import get_connection
+
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute(
+        "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+    )
+
+    saved_message = cursor.fetchone()["input_text"]
+    connection.close()
+
+    assert phone not in saved_message
+    assert "[PHONE REDACTED]" in saved_message
+
+def test_api_response_never_exposes_sensitive_data():
+    sensitive_email = "privateuser@example.com"
+    sensitive_phone = "9876543210"
+
+    response = client.post(
+        "/check-safety",
+        json={
+            "text": f"Email: {sensitive_email}, Phone: {sensitive_phone}"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    assert sensitive_email not in response.text
+    assert sensitive_phone not in response.text
+
+def test_reject_whitespace_only_message():
+    response = client.post(
+        "/check-safety",
+        json={"text": "     "}
+    )
+
+    assert response.status_code == 422
