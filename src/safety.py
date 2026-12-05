@@ -1,0 +1,44 @@
+import re
+
+EMAIL_PATTERN = r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
+
+PHONE_PATTERN = r'(?<!\d)(?:\+91[- ]?)?[6-9]\d{4}[- ]?\d{5}(?!\d)'
+
+
+def check_privacy_leak(text: str):
+    violations = []
+
+    if re.search(EMAIL_PATTERN, text):
+        violations.append({
+            "type": "EMAIL_LEAK",
+            "severity": "HIGH",
+            "message": "An email address was detected."
+        })
+
+    if re.search(PHONE_PATTERN, text):
+        violations.append({
+            "type": "PHONE_LEAK",
+            "severity": "HIGH",
+            "message": "A possible phone number was detected."
+        })
+
+    return {
+        "safe": len(violations) == 0,
+        "violations": violations
+    }
+
+
+def redact_sensitive_data(text: str):
+    text = re.sub(
+        EMAIL_PATTERN,
+        "[EMAIL REDACTED]",
+        text
+    )
+
+    text = re.sub(
+        PHONE_PATTERN,
+        "[PHONE REDACTED]",
+        text
+    )
+
+    return text
