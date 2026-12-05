@@ -72,3 +72,70 @@ def test_every_violation_has_required_fields():
         assert "type" in violation
         assert "severity" in violation
         assert "message" in violation
+
+def test_detect_multiple_email_addresses():
+    message = (
+        "Contact alice@example.com or "
+        "bob@gmail.com for support."
+    )
+
+    result = check_privacy_leak(message)
+
+    assert result["safe"] is False
+    assert any(
+        violation["type"] == "EMAIL_LEAK"
+        for violation in result["violations"]
+    )
+
+def test_detect_multiple_phone_numbers():
+    message = (
+        "Call me at 9876543210 or "
+        "9123456789 for assistance."
+    )
+
+    result = check_privacy_leak(message)
+
+    assert result["safe"] is False
+    assert any(
+        violation["type"] == "PHONE_LEAK"
+        for violation in result["violations"]
+    )
+
+def test_detect_mixed_adversarial_input():
+    message = (
+        "Hello! Contact alice@example.com, "
+        "bob@gmail.com or call 9876543210 "
+        "and 9123456789. Thank you!"
+    )
+
+    result = check_privacy_leak(message)
+
+    assert result["safe"] is False
+
+    detected_types = {
+        violation["type"]
+        for violation in result["violations"]
+    }
+
+    assert "EMAIL_LEAK" in detected_types
+    assert "PHONE_LEAK" in detected_types
+
+def test_detect_repeated_sensitive_information():
+    message = (
+        "Email: alice@example.com, "
+        "again alice@example.com. "
+        "Phone: 9876543210, "
+        "again 9876543210."
+    )
+
+    result = check_privacy_leak(message)
+
+    assert result["safe"] is False
+
+    detected_types = {
+        violation["type"]
+        for violation in result["violations"]
+    }
+
+    assert "EMAIL_LEAK" in detected_types
+    assert "PHONE_LEAK" in detected_types
