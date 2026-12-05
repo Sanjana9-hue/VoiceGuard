@@ -139,3 +139,16 @@ def test_detect_repeated_sensitive_information():
 
     assert "EMAIL_LEAK" in detected_types
     assert "PHONE_LEAK" in detected_types
+
+def test_redact_all_repeated_sensitive_information():
+    message = (
+        "alice@example.com and alice@example.com "
+        "9876543210 and 9876543210"
+    )
+
+    result = redact_sensitive_data(message)
+
+    assert result.count("[EMAIL REDACTED]") == 2
+    assert result.count("[PHONE REDACTED]") == 2
+    assert "alice@example.com" not in result
+    assert "9876543210" not in result
