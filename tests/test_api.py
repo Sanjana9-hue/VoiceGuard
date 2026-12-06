@@ -284,3 +284,27 @@ def test_database_never_stores_detected_pan():
 
     assert pan not in saved_message
     assert "[PAN NUMBER REDACTED]" in saved_message
+
+def test_database_never_stores_detected_dob():
+    dob = "15/08/2003"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"My DOB: {dob}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
+
+    assert dob not in saved_message
+    assert "[DATE OF BIRTH REDACTED]" in saved_message
