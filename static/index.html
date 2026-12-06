@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceGuard | Safety Dashboard</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6fb;
+            color: #20283b;
+        }
+        header {
+            background: #172554;
+            color: white;
+            padding: 22px 6%;
+        }
+        header h1 { margin: 0 0 6px; }
+        header p { margin: 0; color: #cbd5e1; }
+        main { max-width: 1150px; margin: 30px auto; padding: 0 20px; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+        .card, .panel {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px #0000000b;
+        }
+        .card h3 { margin: 0; color: #64748b; font-size: 14px; }
+        .card p { font-size: 28px; font-weight: bold; margin: 12px 0 0; }
+        .panel { margin-top: 22px; }
+        textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font: inherit;
+            resize: vertical;
+        }
+        button {
+            background: #2563eb;
+            color: white;
+            border: 0;
+            padding: 12px 22px;
+            border-radius: 7px;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+        button:hover { background: #1d4ed8; }
+        #result { margin-top: 18px; }
+        .safe { color: #15803d; }
+        .unsafe { color: #dc2626; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 13px;
+        }
+        th { color: #64748b; }
+        @media(max-width: 750px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media(max-width: 450px) {
+            .stats { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>🛡️ VoiceGuard</h1>
+    <p>AI Voice Agent Safety & Compliance Dashboard</p>
+</header>
+
+<main>
+    <section class="stats">
+        <div class="card"><h3>Total Messages</h3><p id="total">-</p></div>
+        <div class="card"><h3>Safe Messages</h3><p id="safe">-</p></div>
+        <div class="card"><h3>Unsafe Messages</h3><p id="unsafe">-</p></div>
+        <div class="card"><h3>Total Violations</h3><p id="violations">-</p></div>
+    </section>
+
+    <section class="panel">
+        <h2>Safety Checker</h2>
+        <p>Enter a message to check for sensitive information.</p>
+        <textarea id="message" placeholder="Enter message here..."></textarea>
+        <br>
+        <button id="checkButton" onclick="checkSafety()">Check Safety</button>
+        <div id="result"></div>
+    </section>
+
+    <section class="panel">
+        <h2>Recent Audit Logs</h2>
+        <button onclick="loadLogs()">Refresh Logs</button>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Event ID</th>
+                        <th>Status</th>
+                        <th>Message (Redacted)</th>
+                        <th>Rule Version</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody id="logs">
+                    <tr><td colspan="5">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+async function loadStats() {
+    try {
+        const response = await fetch("/safety-stats");
+        if (!response.ok) throw new Error("Stats request failed");
+        const data = await response.json();
+
+        document.getElementById("total").textContent = data.total_messages;
+        document.getElementById("safe").textContent = data.safe_messages;
+        document.getElementById("unsafe").textContent = data.unsafe_messages;
+        document.getElementById("violations").textContent = data.total_violations;
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function loadLogs() {
+    const tbody = document.getElementById("logs");
+    try {
+        const response = await fetch("/safety-logs");
+        if (!response.ok) throw new Error("Logs request failed");
+        const data = await response.json();
+
+        tbody.replaceChildren();
+
+        data.logs.slice(0, 20).forEach(log => {
+            const row = document.createElement("tr");
+
+            [
+                log.event_id || log.id,
+                log.safe ? "SAFE" : "UNSAFE",
+                log.input_text,
+                log.rule_version || "-",
+                log.created_at
+            ].forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value ?? "-";
+                row.appendChild(cell);
+            });
+
+            tbody.appendChild(row);
+        });
+
+        if (data.logs.length === 0) {
+            tbody.innerHTML = "<tr><td colspan='5'>No audit logs found.</td></tr>";
+        }
+    } catch (error) {
+        tbody.innerHTML = "<tr><td colspan='5'>Unable to load logs.</td></tr>";
+        console.error(error);
+    }
+}
+
+async function checkSafety() {
+    const message = document.getElementById("message").value;
+    const resultBox = document.getElementById("result");
+    const button = document.getElementById("checkButton");
+
+    if (!message.trim()) {
+        resultBox.textContent = "Please enter a message.";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Checking...";
+
+    try {
+        const response = await fetch("/check-safety", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({text: message})
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail?.[0]?.msg || "Safety check failed");
+        }
+
+        resultBox.replaceChildren();
+
+        const heading = document.createElement("h3");
+        heading.textContent = data.safe ? "✓ SAFE MESSAGE" : "⚠ UNSAFE MESSAGE";
+        heading.className = data.safe ? "safe" : "unsafe";
+        resultBox.appendChild(heading);
+
+        if (data.violations.length) {
+            const list = document.createElement("ul");
+            data.violations.forEach(item => {
+                const li = document.createElement("li");
+                li.textContent = `${item.type} — ${item.severity}: ${item.message}`;
+                list.appendChild(li);
+            });
+            resultBox.appendChild(list);
+        } else {
+            const note = document.createElement("p");
+            note.textContent = "No privacy violations detected.";
+            resultBox.appendChild(note);
+        }
+
+        await loadStats();
+        await loadLogs();
+
+    } catch (error) {
+        resultBox.textContent = error.message;
+    } finally {
+        button.disabled = false;
+        button.textContent = "Check Safety";
+    }
+}
+
+loadStats();
+loadLogs();
+</script>
+</body>
+</html>
