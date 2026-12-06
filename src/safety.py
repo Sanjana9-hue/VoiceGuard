@@ -10,6 +10,8 @@ CARD_PATTERN = r'(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)'
 
 PAN_PATTERN = r'\b[A-Z]{5}[0-9]{4}[A-Z]\b'
 
+DOB_PATTERN = r'\b(?:DOB|Date of Birth)\s*[:=-]\s*\d{2}[-/]\d{2}[-/]\d{4}\b'
+
 
 def is_valid_card_number(number: str):
     digits = re.sub(r"\D", "", number)
@@ -41,6 +43,13 @@ def check_privacy_leak(text: str):
             "type": "PAN_NUMBER_LEAK",
             "severity": "HIGH",
             "message": "A possible PAN number was detected."
+        })
+
+    if re.search(DOB_PATTERN, text, re.IGNORECASE):
+        violations.append({
+            "type": "DOB_LEAK",
+            "severity": "HIGH",
+            "message": "A possible date of birth was detected."
         })
 
     if any(
@@ -85,6 +94,13 @@ def redact_sensitive_data(text: str):
         PAN_PATTERN,
         "[PAN NUMBER REDACTED]",
         text
+    )
+
+    text = re.sub(
+        DOB_PATTERN,
+        "[DATE OF BIRTH REDACTED]",
+        text,
+        flags=re.IGNORECASE
     )
         
     text = re.sub(

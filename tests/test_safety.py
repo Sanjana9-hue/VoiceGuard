@@ -220,3 +220,23 @@ def test_redact_pan_number():
 
     assert "ABCDE1234F" not in result
     assert "[PAN NUMBER REDACTED]" in result
+
+def test_detect_dob():
+    text = "My DOB: 15/08/2003"
+
+    result = check_privacy_leak(text)
+
+    assert result["safe"] is False
+    assert any(
+        v["type"] == "DOB_LEAK"
+        for v in result["violations"]
+    )
+
+
+def test_redact_dob():
+    text = "My DOB: 15/08/2003"
+
+    result = redact_sensitive_data(text)
+
+    assert "15/08/2003" not in result
+    assert "[DATE OF BIRTH REDACTED]" in result
