@@ -8,6 +8,8 @@ AADHAAR_PATTERN = r'(?<!\d)[2-9]\d{3}[- ]?\d{4}[- ]?\d{4}(?!\d)'
 
 CARD_PATTERN = r'(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)'
 
+PAN_PATTERN = r'\b[A-Z]{5}[0-9]{4}[A-Z]\b'
+
 
 def is_valid_card_number(number: str):
     digits = re.sub(r"\D", "", number)
@@ -33,6 +35,13 @@ def is_valid_card_number(number: str):
 
 def check_privacy_leak(text: str):
     violations = []
+
+    if re.search(PAN_PATTERN, text):
+        violations.append({
+            "type": "PAN_NUMBER_LEAK",
+            "severity": "HIGH",
+            "message": "A possible PAN number was detected."
+        })
 
     if any(
     is_valid_card_number(match.group())
@@ -72,6 +81,12 @@ def check_privacy_leak(text: str):
 
 
 def redact_sensitive_data(text: str):
+    text = re.sub(
+        PAN_PATTERN,
+        "[PAN NUMBER REDACTED]",
+        text
+    )
+        
     text = re.sub(
         EMAIL_PATTERN,
         "[EMAIL REDACTED]",

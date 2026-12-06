@@ -201,3 +201,22 @@ def test_ignore_luhn_invalid_card_number():
         v["type"] == "CARD_NUMBER_LEAK"
         for v in result["violations"]
     )
+
+def test_detect_pan_number():
+    text = "My PAN number is ABCDE1234F"
+
+    result = check_privacy_leak(text)
+
+    assert result["safe"] is False
+    assert any(
+        v["type"] == "PAN_NUMBER_LEAK"
+        for v in result["violations"]
+    )
+
+def test_redact_pan_number():
+    text = "My PAN number is ABCDE1234F"
+
+    result = redact_sensitive_data(text)
+
+    assert "ABCDE1234F" not in result
+    assert "[PAN NUMBER REDACTED]" in result

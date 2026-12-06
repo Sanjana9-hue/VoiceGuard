@@ -259,3 +259,28 @@ def test_database_never_stores_detected_card_number():
 
     assert card_number not in saved_message
     assert "[CARD NUMBER REDACTED]" in saved_message
+
+def test_database_never_stores_detected_pan():
+    pan = "ABCDE1234F"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"My PAN number is {pan}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
+
+    assert pan not in saved_message
+    assert "[PAN NUMBER REDACTED]" in saved_message
