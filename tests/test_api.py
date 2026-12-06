@@ -1,6 +1,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import uuid
+import json
 
 from fastapi.testclient import TestClient
 from src.main import app
@@ -308,3 +309,187 @@ def test_database_never_stores_detected_dob():
 
     assert dob not in saved_message
     assert "[DATE OF BIRTH REDACTED]" in saved_message
+
+
+def test_safety_logs_endpoint_returns_redacted_text():
+    marker = f"privacy_check_{uuid.uuid4().hex}"
+    email = "hiddenuser@example.com"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"{marker} Contact: {email}"}
+    )
+
+    assert response.status_code == 200
+
+    logs_response = client.get("/safety-logs")
+
+    assert logs_response.status_code == 200
+
+    matching_logs = [
+        log for log in logs_response.json()["logs"]
+        if marker in log["input_text"]
+    ]
+
+    assert len(matching_logs) == 1
+
+    saved_text = matching_logs[0]["input_text"]
+
+    assert email not in saved_text
+    assert "[EMAIL REDACTED]" in saved_text
+
+
+def test_safety_stats_match_database_records():
+    stats_response = client.get("/safety-stats")
+
+    assert stats_response.status_code == 200
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        cursor.execute("SELECT COUNT(*) FROM safety_logs")
+        total = cursor.fetchone()[0]
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM safety_logs WHERE safe = 1"
+        )
+        safe = cursor.fetchone()[0]
+
+        cursor.execute(
+            "SELECT COUNT(*) FROM safety_logs WHERE safe = 0"
+        )
+        unsafe = cursor.fetchone()[0]
+
+        cursor.execute("SELECT violations FROM safety_logs")
+        records = cursor.fetchall()
+
+        violations_count = sum(
+            len(json.loads(record["violations"] or "[]"))
+            for record in records
+        )
+
+    finally:
+        connection.close()
+
+    stats = stats_response.json()
+
+    assert stats["total_messages"] == total
+    assert stats["safe_messages"] == safe
+    assert stats["unsafe_messages"] == unsafe
+    assert stats["total_violations"] == violations_count
+
+
+def test_safe_status_matches_violation_presence():
+    marker = f"integrity_check_{uuid.uuid4().hex}"
+
+    safe_response = client.post(
+        "/check-safety",
+        json={"text": f"{marker}_safe message"}
+    )
+
+    unsafe_response = client.post(
+        "/check-safety",
+        json={"text": f"{marker}_unsafe email test@example.com"}
+    )
+
+    assert safe_response.status_code == 200
+    assert unsafe_response.status_code == 200
+
+    assert safe_response.json()["safe"] is True
+    assert safe_response.json()["violations"] == []
+
+    assert unsafe_response.json()["safe"] is False
+    assert len(unsafe_response.json()["violations"]) > 0
+
+
+def test_database_stores_rule_version():
+    marker = f"rule_version_test_{uuid.uuid4().hex}"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": marker}
+    )
+
+    assert response.status_code == 200
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT rule_version
+            FROM safety_logs
+            WHERE input_text = ?
+            """,
+            (marker,)
+        )
+
+        record = cursor.fetchone()
+
+    finally:
+        connection.close()
+
+    assert record is not None
+    assert record["rule_version"] == "1.0.0"
+
+
+def test_database_stores_rule_version():
+    marker = f"rule_version_test_{uuid.uuid4().hex}"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": marker}
+    )
+
+    assert response.status_code == 200
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT rule_version
+            FROM safety_logs
+            WHERE input_text = ?
+            """,
+            (marker,)
+        )
+        record = cursor.fetchone()
+    finally:
+        connection.close()
+
+    assert record is not None
+    assert record["rule_version"] == "1.0.0"
+
+def test_database_stores_rule_version():
+    marker = f"rule_version_test_{uuid.uuid4().hex}"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": marker}
+    )
+
+    assert response.status_code == 200
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            SELECT rule_version
+            FROM safety_logs
+            WHERE input_text = ?
+            """,
+            (marker,)
+        )
+        record = cursor.fetchone()
+    finally:
+        connection.close()
+
+    assert record is not None
+    assert record["rule_version"] == "1.0.0"

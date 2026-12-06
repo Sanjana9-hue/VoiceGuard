@@ -1,3 +1,4 @@
+
 import sqlite3
 import json
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATABASE_NAME = BASE_DIR / "voiceguard.db"
 
+RULE_VERSION = "1.0.0"
+
 
 def get_connection():
     connection = sqlite3.connect(
@@ -13,9 +16,6 @@ def get_connection():
         timeout=30
     )
     connection.row_factory = sqlite3.Row
-
-    connection.execute("PRAGMA journal_mode=WAL")
-    
     return connection
 
 
@@ -23,9 +23,9 @@ def create_table():
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
+        connection.execute("PRAGMA journal_mode=WAL")
 
-        cursor.execute("""
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS safety_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 input_text TEXT NOT NULL,
@@ -34,6 +34,19 @@ def create_table():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(safety_logs)"
+            ).fetchall()
+        }
+
+        if "rule_version" not in columns:
+            connection.execute("""
+                ALTER TABLE safety_logs
+                ADD COLUMN rule_version TEXT NOT NULL DEFAULT '1.0.0'
+            """)
 
         connection.commit()
 
@@ -45,15 +58,15 @@ def save_safety_log(input_text, safe, violations):
     connection = get_connection()
 
     try:
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            INSERT INTO safety_logs (input_text, safe, violations)
-            VALUES (?, ?, ?)
+        connection.execute("""
+            INSERT INTO safety_logs
+            (input_text, safe, violations, rule_version)
+            VALUES (?, ?, ?, ?)
         """, (
             input_text,
             safe,
-            json.dumps(violations)
+            json.dumps(violations),
+            RULE_VERSION
         ))
 
         connection.commit()
