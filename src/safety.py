@@ -9,10 +9,35 @@ AADHAAR_PATTERN = r'(?<!\d)[2-9]\d{3}[- ]?\d{4}[- ]?\d{4}(?!\d)'
 CARD_PATTERN = r'(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)'
 
 
+def is_valid_card_number(number: str):
+    digits = re.sub(r"\D", "", number)
+
+    if not 13 <= len(digits) <= 19:
+        return False
+
+    total = 0
+    reverse_digits = digits[::-1]
+
+    for index, digit in enumerate(reverse_digits):
+        value = int(digit)
+
+        if index % 2 == 1:
+            value *= 2
+
+            if value > 9:
+                value -= 9
+
+        total += value
+
+    return total % 10 == 0
+
 def check_privacy_leak(text: str):
     violations = []
 
-    if re.search(CARD_PATTERN, text):
+    if any(
+    is_valid_card_number(match.group())
+    for match in re.finditer(CARD_PATTERN, text)
+):
         violations.append({
             "type": "CARD_NUMBER_LEAK",
             "severity": "HIGH",

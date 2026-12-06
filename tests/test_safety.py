@@ -179,3 +179,25 @@ def test_redact_card_number():
 
     assert "4532015112830366" not in result
     assert "[CARD NUMBER REDACTED]" in result
+
+def test_detect_luhn_valid_card_number():
+    text = "Card number: 4532015112830366"
+
+    result = check_privacy_leak(text)
+
+    assert result["safe"] is False
+    assert any(
+        v["type"] == "CARD_NUMBER_LEAK"
+        for v in result["violations"]
+    )
+
+
+def test_ignore_luhn_invalid_card_number():
+    text = "Reference number: 4532015112830367"
+
+    result = check_privacy_leak(text)
+
+    assert not any(
+        v["type"] == "CARD_NUMBER_LEAK"
+        for v in result["violations"]
+    )
