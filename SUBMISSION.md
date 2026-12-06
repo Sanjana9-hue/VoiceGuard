@@ -7,7 +7,7 @@
 **Institution:** VIT-AP University  
 **Registration Number:** 23BCE9184  
 **GitHub Repository:** https://github.com/Sanjana9-hue/VoiceGuard  
-**Commit SHA:** Refer to the latest submission commit in the GitHub repository history.
+**Commit SHA:** cf83acc44c7d33070734252ac3b7d85b36e528f0
 
 ## 1. Problem Definition
 
