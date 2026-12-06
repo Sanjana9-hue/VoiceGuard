@@ -1,5 +1,8 @@
+
 import re
 
+
+# Sensitive information patterns
 EMAIL_PATTERN = r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
 
 PHONE_PATTERN = r'(?<!\d)(?:\+91[- ]?)?[6-9]\d{4}[- ]?\d{5}(?!\d)'
@@ -13,7 +16,8 @@ PAN_PATTERN = r'\b[A-Z]{5}[0-9]{4}[A-Z]\b'
 DOB_PATTERN = r'\b(?:DOB|Date of Birth)\s*[:=-]\s*\d{2}[-/]\d{2}[-/]\d{4}\b'
 
 
-def is_valid_card_number(number: str):
+# Validate payment card numbers using Luhn algorithm
+def is_valid_card_number(number: str) -> bool:
     digits = re.sub(r"\D", "", number)
 
     if not 13 <= len(digits) <= 19:
@@ -35,6 +39,18 @@ def is_valid_card_number(number: str):
 
     return total % 10 == 0
 
+
+# Redact only valid payment card numbers
+def redact_card_match(match):
+    card_number = match.group()
+
+    if is_valid_card_number(card_number):
+        return "[CARD NUMBER REDACTED]"
+
+    return card_number
+
+
+# Detect sensitive information
 def check_privacy_leak(text: str):
     violations = []
 
@@ -53,15 +69,15 @@ def check_privacy_leak(text: str):
         })
 
     if any(
-    is_valid_card_number(match.group())
-    for match in re.finditer(CARD_PATTERN, text)
-):
+        is_valid_card_number(match.group())
+        for match in re.finditer(CARD_PATTERN, text)
+    ):
         violations.append({
             "type": "CARD_NUMBER_LEAK",
             "severity": "HIGH",
             "message": "A possible payment card number was detected."
         })
-    
+
     if re.search(AADHAAR_PATTERN, text):
         violations.append({
             "type": "AADHAAR_LIKE_NUMBER",
@@ -89,7 +105,9 @@ def check_privacy_leak(text: str):
     }
 
 
-def redact_sensitive_data(text: str):
+# Redact sensitive information before storing messages
+def redact_sensitive_data(text: str) -> str:
+
     text = re.sub(
         PAN_PATTERN,
         "[PAN NUMBER REDACTED]",
@@ -102,7 +120,7 @@ def redact_sensitive_data(text: str):
         text,
         flags=re.IGNORECASE
     )
-        
+
     text = re.sub(
         EMAIL_PATTERN,
         "[EMAIL REDACTED]",
@@ -123,16 +141,8 @@ def redact_sensitive_data(text: str):
 
     text = re.sub(
         CARD_PATTERN,
-        "[CARD NUMBER REDACTED]",
+        redact_card_match,
         text
     )
 
     return text
-
-def test_detect_aadhaar_like_number():
-    text = "My Aadhaar number is 2345 6789 0123"
-
-    result = check_privacy_leak(text)
-
-    assert result["safe"] is False
-    assert result["violations"][0]["type"] == "AADHAAR_LIKE_NUMBER"
