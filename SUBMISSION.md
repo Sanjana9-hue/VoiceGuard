@@ -50,6 +50,7 @@ The implementation and tests verify:
 - Audit records include rule versions and unique event IDs.
 - Concurrent requests are saved correctly.
 - Invalid card candidates failing Luhn validation are not treated as valid card numbers.
+- Each audit record receives a unique event ID to support traceability.
 
 SQLite transactions, a connection timeout and WAL journal mode support concurrent access.
 
@@ -73,7 +74,7 @@ Deterministic rules provide predictable and fast checks without requiring extern
 
 The current implementation uses SQLite and has not been validated under production-scale distributed traffic. A production deployment would require authenticated access, centralized scalable storage, monitoring, rate limiting and distributed load testing.
 
-The current implementation does not include a trained machine-learning model or a live voice-processing pipeline.
+The current implementation does not include a trained machine-learning model or a live voice-processing pipeline.The recorded benchmark was conducted on a local development environment and does not establish production throughput or latency under distributed concurrent workloads.
 
 ## 8. AI Assistance Audit Log
 

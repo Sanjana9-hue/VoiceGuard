@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceGuard | Audit Logs</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+
+    <aside class="sidebar">
+        <div class="logo">🛡 VoiceGuard</div>
+        <p class="nav-title">MAIN MENU</p>
+        <a class="nav-link" href="/dashboard">Overview</a>
+        <a class="nav-link" href="/static/checker.html">Safety Checker</a>
+        <a class="nav-link active" href="/static/logs.html">Audit Logs</a>
+        <a class="nav-link" href="/static/analytics.html">Analytics</a>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1>Audit Logs</h1>
+            <p>Review previously analyzed messages and their safety results.</p>
+        </div>
+
+        <section class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <h2>Safety Activity</h2>
+                <button onclick="loadLogs()"
+                    style="padding:11px 18px;background:#80649c;color:white;border:0;border-radius:10px;cursor:pointer;">
+                    ↻ Refresh Logs
+                </button>
+            </div>
+
+            <p id="logCount" style="margin:15px 0;color:#918797;">Loading logs...</p>
+
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;text-align:left;">
+                    <thead>
+                        <tr style="background:#f7f1fa;">
+                            <th style="padding:13px;">ID</th>
+                            <th style="padding:13px;">Message</th>
+                            <th style="padding:13px;">Status</th>
+                            <th style="padding:13px;">Violations</th>
+                            <th style="padding:13px;">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logsTable">
+                        <tr><td colspan="5" style="padding:20px;">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+async function loadLogs() {
+    const table = document.getElementById("logsTable");
+    const count = document.getElementById("logCount");
+
+    count.textContent = "Loading logs...";
+    table.innerHTML = "";
+
+    try {
+        const response = await fetch("/safety-logs", {cache: "no-store"});
+
+        if (!response.ok) {
+            throw new Error("Could not load audit logs");
+        }
+
+        const data = await response.json();
+        const logs = data.logs || [];
+
+        count.textContent = `Showing ${logs.length} records`;
+
+        if (logs.length === 0) {
+            table.innerHTML = '<tr><td colspan="5" style="padding:20px;">No audit records found.</td></tr>';
+            return;
+        }
+
+        logs.forEach(log => {
+            let violations = [];
+
+            try {
+                violations = typeof log.violations === "string"
+                    ? JSON.parse(log.violations || "[]")
+                    : (log.violations || []);
+            } catch {
+                violations = [];
+            }
+
+            const status = log.safe
+                ? '<span style="color:#39865c;font-weight:600;">Safe</span>'
+                : '<span style="color:#c45c78;font-weight:600;">Unsafe</span>';
+
+            const violationText = violations.length
+                ? violations.map(v => escapeHTML(v.type)).join(", ")
+                : "None";
+
+            const row = document.createElement("tr");
+            row.style.borderBottom = "1px solid #f0eaf2";
+            row.innerHTML = `
+                <td style="padding:13px;">${escapeHTML(log.id)}</td>
+                <td style="padding:13px;max-width:250px;overflow-wrap:anywhere;">${escapeHTML(log.input_text)}</td>
+                <td style="padding:13px;">${status}</td>
+                <td style="padding:13px;">${violationText}</td>
+                <td style="padding:13px;">${escapeHTML(log.created_at)}</td>
+            `;
+            table.appendChild(row);
+        });
+
+    } catch (error) {
+        count.textContent = "Unable to load logs.";
+        table.innerHTML = `<tr><td colspan="5" style="padding:20px;color:#c45c78;">${escapeHTML(error.message)}</td></tr>`;
+    }
+}
+
+loadLogs();
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceGuard | Safety Checker</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+
+    <aside class="sidebar">
+        <div class="logo">🛡 VoiceGuard</div>
+        <p class="nav-title">MAIN MENU</p>
+        <a class="nav-link" href="/dashboard">Overview</a>
+        <a class="nav-link active" href="/static/checker.html">Safety Checker</a>
+        <a class="nav-link" href="/static/logs.html">Audit Logs</a>
+        <a class="nav-link" href="/static/analytics.html">Analytics</a>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1>Safety Checker</h1>
+            <p>Analyze messages and identify potential privacy violations.</p>
+        </div>
+
+        <section class="panel">
+            <h2>Check a Message</h2>
+            <p style="margin:12px 0;color:#918797;">
+                Enter text to analyze it for sensitive information.
+            </p>
+
+            <textarea id="message"
+                placeholder="Enter your message here..."
+                style="width:100%;height:160px;padding:15px;border:1px solid #e8ddea;border-radius:12px;resize:vertical;"></textarea>
+
+            <button onclick="checkSafety()"
+                style="margin-top:18px;padding:13px 24px;background:#80649c;color:white;border:0;border-radius:10px;cursor:pointer;">
+                Check Safety
+            </button>
+
+            <div id="result" style="margin-top:25px;"></div>
+        </section>
+    </main>
+</div>
+
+<script>
+async function checkSafety() {
+    const message = document.getElementById("message").value;
+    const resultBox = document.getElementById("result");
+
+    if (!message.trim()) {
+        resultBox.innerHTML = "<p>Please enter a message.</p>";
+        return;
+    }
+
+    resultBox.innerHTML = "<p>Checking message...</p>";
+
+    try {
+        const response = await fetch("/check-safety", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({text: message})
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Unable to check message");
+        }
+
+        let html = data.safe
+            ? '<h3 style="color:#39865c;">✓ Message is Safe</h3>'
+            : '<h3 style="color:#c45c78;">⚠ Safety Violations Detected</h3>';
+
+        if (data.violations && data.violations.length > 0) {
+            html += "<h4 style='margin-top:15px;'>Detected Violations</h4><ul style='padding:20px;'>";
+            data.violations.forEach(item => {
+                html += `<li style="margin:8px 0;">${item.type} — ${item.message}</li>`;
+            });
+            html += "</ul>";
+        } else {
+            html += "<p style='margin-top:12px;'>No privacy violations detected.</p>";
+        }
+
+        resultBox.innerHTML = html;
+
+    } catch (error) {
+        resultBox.innerHTML =
+            `<p style="color:#c45c78;">Error: ${error.message}</p>`;
+    }
+}
+</script>
+</body>
+</html>

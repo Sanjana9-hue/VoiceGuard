@@ -21,8 +21,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="VoiceGuard",
     description="AI Voice Agent Safety & Compliance Verification Framework",
-    version="1.0.0",
-    lifespan=lifespan
 )
 BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"

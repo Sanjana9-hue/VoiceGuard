@@ -1,0 +1,145 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceGuard | Analytics</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+
+    <aside class="sidebar">
+        <div class="logo">🛡 VoiceGuard</div>
+        <p class="nav-title">MAIN MENU</p>
+        <a class="nav-link" href="/dashboard">Overview</a>
+        <a class="nav-link" href="/static/checker.html">Safety Checker</a>
+        <a class="nav-link" href="/static/logs.html">Audit Logs</a>
+        <a class="nav-link active" href="/static/analytics.html">Analytics</a>
+    </aside>
+
+    <main class="main-content">
+        <div class="page-header">
+            <h1>Analytics & Performance</h1>
+            <p>Monitor safety activity and system performance.</p>
+        </div>
+
+        <h2 style="margin-bottom:18px;">Safety Statistics</h2>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px;">
+            <div class="panel">
+                <p style="color:#918797;">Total Messages</p>
+                <h1 id="total" style="margin-top:12px;color:#80649c;">—</h1>
+            </div>
+            <div class="panel">
+                <p style="color:#918797;">Safe Messages</p>
+                <h1 id="safe" style="margin-top:12px;color:#39865c;">—</h1>
+            </div>
+            <div class="panel">
+                <p style="color:#918797;">Unsafe Messages</p>
+                <h1 id="unsafe" style="margin-top:12px;color:#c45c78;">—</h1>
+            </div>
+            <div class="panel">
+                <p style="color:#918797;">Total Violations</p>
+                <h1 id="violations" style="margin-top:12px;color:#b77b43;">—</h1>
+            </div>
+        </div>
+
+        <section class="panel" style="margin-top:25px;">
+            <h2>Safety Distribution</h2>
+            <div style="margin-top:20px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                    <span>Safe Messages</span>
+                    <strong id="safePercent">—</strong>
+                </div>
+                <div style="height:13px;background:#f1edf2;border-radius:20px;overflow:hidden;">
+                    <div id="safeBar" style="height:100%;width:0%;background:#91c9a7;border-radius:20px;"></div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;margin:20px 0 8px;">
+                    <span>Unsafe Messages</span>
+                    <strong id="unsafePercent">—</strong>
+                </div>
+                <div style="height:13px;background:#f1edf2;border-radius:20px;overflow:hidden;">
+                    <div id="unsafeBar" style="height:100%;width:0%;background:#e7a0b4;border-radius:20px;"></div>
+                </div>
+            </div>
+            <p id="statsStatus" style="margin-top:18px;color:#918797;"></p>
+        </section>
+
+        <section class="panel" style="margin-top:25px;">
+            <h2>Performance Benchmark</h2>
+            <p style="margin:10px 0;color:#918797;">
+                Results from the recorded local Locust test.
+            </p>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px;margin-top:20px;">
+                <div>
+                    <h2>538</h2>
+                    <p style="color:#918797;">Requests</p>
+                </div>
+                <div>
+                    <h2>6.5</h2>
+                    <p style="color:#918797;">Requests / sec</p>
+                </div>
+                <div>
+                    <h2>16.93 ms</h2>
+                    <p style="color:#918797;">Average Response</p>
+                </div>
+                <div>
+                    <h2>0</h2>
+                    <p style="color:#918797;">Failures</p>
+                </div>
+            </div>
+            <p style="margin-top:18px;color:#918797;font-size:13px;">
+                Local benchmark only. These results do not establish production capacity
+                for 100,000 daily calls.
+            </p>
+        </section>
+    </main>
+</div>
+
+<script>
+async function loadAnalytics() {
+    const status = document.getElementById("statsStatus");
+
+    try {
+        const response = await fetch("/safety-stats", {cache: "no-store"});
+
+        if (!response.ok) {
+            throw new Error("Unable to fetch statistics");
+        }
+
+        const data = await response.json();
+
+        const total = Number(data.total_messages) || 0;
+        const safe = Number(data.safe_messages) || 0;
+        const unsafe = Number(data.unsafe_messages) || 0;
+        const violations = Number(data.total_violations) || 0;
+
+        const safePercent = total ? (safe / total * 100) : 0;
+        const unsafePercent = total ? (unsafe / total * 100) : 0;
+
+        document.getElementById("total").textContent = total;
+        document.getElementById("safe").textContent = safe;
+        document.getElementById("unsafe").textContent = unsafe;
+        document.getElementById("violations").textContent = violations;
+
+        document.getElementById("safePercent").textContent = safePercent.toFixed(1) + "%";
+        document.getElementById("unsafePercent").textContent = unsafePercent.toFixed(1) + "%";
+
+        document.getElementById("safeBar").style.width = safePercent + "%";
+        document.getElementById("unsafeBar").style.width = unsafePercent + "%";
+
+        status.textContent = "Statistics loaded successfully.";
+
+    } catch (error) {
+        status.textContent = error.message;
+    }
+}
+
+loadAnalytics();
+</script>
+</body>
+</html>
