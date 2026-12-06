@@ -6,10 +6,19 @@ PHONE_PATTERN = r'(?<!\d)(?:\+91[- ]?)?[6-9]\d{4}[- ]?\d{5}(?!\d)'
 
 AADHAAR_PATTERN = r'(?<!\d)[2-9]\d{3}[- ]?\d{4}[- ]?\d{4}(?!\d)'
 
+CARD_PATTERN = r'(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)'
+
 
 def check_privacy_leak(text: str):
     violations = []
 
+    if re.search(CARD_PATTERN, text):
+        violations.append({
+            "type": "CARD_NUMBER_LEAK",
+            "severity": "HIGH",
+            "message": "A possible payment card number was detected."
+        })
+    
     if re.search(AADHAAR_PATTERN, text):
         violations.append({
             "type": "AADHAAR_LIKE_NUMBER",
@@ -53,6 +62,12 @@ def redact_sensitive_data(text: str):
     text = re.sub(
         AADHAAR_PATTERN,
         "[AADHAAR REDACTED]",
+        text
+    )
+
+    text = re.sub(
+        CARD_PATTERN,
+        "[CARD NUMBER REDACTED]",
         text
     )
 

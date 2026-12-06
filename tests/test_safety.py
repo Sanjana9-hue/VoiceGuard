@@ -160,3 +160,22 @@ def test_redact_aadhaar_like_number():
 
     assert "2345 6789 0123" not in result
     assert "[AADHAAR REDACTED]" in result
+
+def test_detect_card_number():
+    text = "My card number is 4532015112830366"
+
+    result = check_privacy_leak(text)
+
+    assert result["safe"] is False
+    assert any(
+        v["type"] == "CARD_NUMBER_LEAK"
+        for v in result["violations"]
+    )
+
+def test_redact_card_number():
+    text = "My card number is 4532015112830366"
+
+    result = redact_sensitive_data(text)
+
+    assert "4532015112830366" not in result
+    assert "[CARD NUMBER REDACTED]" in result

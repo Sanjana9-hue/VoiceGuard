@@ -234,3 +234,28 @@ def test_database_never_stores_detected_aadhaar():
 
     assert aadhaar not in saved_message
     assert "[AADHAAR REDACTED]" in saved_message
+
+def test_database_never_stores_detected_card_number():
+    card_number = "4532015112830366"
+
+    response = client.post(
+        "/check-safety",
+        json={"text": f"My card number is {card_number}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["safe"] is False
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
+
+    assert card_number not in saved_message
+    assert "[CARD NUMBER REDACTED]" in saved_message
