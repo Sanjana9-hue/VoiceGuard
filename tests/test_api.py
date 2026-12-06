@@ -1,6 +1,10 @@
+
 from concurrent.futures import ThreadPoolExecutor
+import uuid
+
 from fastapi.testclient import TestClient
 from src.main import app
+from src.database import get_connection
 
 client = TestClient(app)
 
@@ -40,6 +44,7 @@ def test_empty_message_endpoint():
 
     assert response.status_code == 422
 
+
 def test_detect_phone_endpoint():
     response = client.post(
         "/check-safety",
@@ -59,17 +64,16 @@ def test_database_stores_redacted_message():
 
     assert response.status_code == 200
 
-    from src.database import get_connection
-
     connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
-    )
-
-    saved_message = cursor.fetchone()["input_text"]
-    connection.close()
+    try:
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
 
     assert "sanjana@example.com" not in saved_message
     assert "[EMAIL REDACTED]" in saved_message
@@ -91,6 +95,7 @@ def test_concurrent_safety_requests():
         assert response.status_code == 200
         assert response.json()["safe"] is True
 
+
 def test_database_never_stores_detected_email():
     email = "privateuser@example.com"
 
@@ -102,20 +107,20 @@ def test_database_never_stores_detected_email():
     assert response.status_code == 200
     assert response.json()["safe"] is False
 
-    from src.database import get_connection
-
     connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
-    )
-
-    saved_message = cursor.fetchone()["input_text"]
-    connection.close()
+    try:
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
 
     assert email not in saved_message
     assert "[EMAIL REDACTED]" in saved_message
+
 
 def test_database_never_stores_detected_phone():
     phone = "9876543210"
@@ -128,20 +133,20 @@ def test_database_never_stores_detected_phone():
     assert response.status_code == 200
     assert response.json()["safe"] is False
 
-    from src.database import get_connection
-
     connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute(
-        "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
-    )
-
-    saved_message = cursor.fetchone()["input_text"]
-    connection.close()
+    try:
+        cursor.execute(
+            "SELECT input_text FROM safety_logs ORDER BY id DESC LIMIT 1"
+        )
+        saved_message = cursor.fetchone()["input_text"]
+    finally:
+        connection.close()
 
     assert phone not in saved_message
     assert "[PHONE REDACTED]" in saved_message
+
 
 def test_api_response_never_exposes_sensitive_data():
     sensitive_email = "privateuser@example.com"
@@ -160,6 +165,7 @@ def test_api_response_never_exposes_sensitive_data():
     assert sensitive_email not in response.text
     assert sensitive_phone not in response.text
 
+
 def test_reject_whitespace_only_message():
     response = client.post(
         "/check-safety",
@@ -167,3 +173,39 @@ def test_reject_whitespace_only_message():
     )
 
     assert response.status_code == 422
+
+
+def test_concurrent_requests_all_saved_correctly():
+    run_id = uuid.uuid4().hex
+
+    messages = [
+        f"Concurrent test {run_id} message {i}"
+        for i in range(20)
+    ]
+
+    def send_request(message):
+        response = client.post(
+            "/check-safety",
+            json={"text": message}
+        )
+        return response.status_code
+
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        statuses = list(executor.map(send_request, messages))
+
+    assert all(status == 200 for status in statuses)
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        for message in messages:
+            cursor.execute(
+                "SELECT COUNT(*) FROM safety_logs WHERE input_text = ?",
+                (message,)
+            )
+            assert cursor.fetchone()[0] == 1
+
+    finally:
+        connection.close()
