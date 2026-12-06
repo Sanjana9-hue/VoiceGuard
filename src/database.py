@@ -1,6 +1,6 @@
-
 import sqlite3
 import json
+import uuid
 from pathlib import Path
 
 
@@ -48,6 +48,25 @@ def create_table():
                 ADD COLUMN rule_version TEXT NOT NULL DEFAULT '1.0.0'
             """)
 
+        if "event_id" not in columns:
+            connection.execute("""
+                ALTER TABLE safety_logs
+                ADD COLUMN event_id TEXT
+            """)
+
+        # Generate event IDs for existing records.
+        connection.execute("""
+            UPDATE safety_logs
+            SET event_id = lower(hex(randomblob(16)))
+            WHERE event_id IS NULL
+        """)
+
+        connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            idx_safety_logs_event_id
+            ON safety_logs(event_id)
+        """)
+
         connection.commit()
 
     finally:
@@ -58,18 +77,23 @@ def save_safety_log(input_text, safe, violations):
     connection = get_connection()
 
     try:
+        event_id = str(uuid.uuid4())
+
         connection.execute("""
             INSERT INTO safety_logs
-            (input_text, safe, violations, rule_version)
-            VALUES (?, ?, ?, ?)
+            (input_text, safe, violations, rule_version, event_id)
+            VALUES (?, ?, ?, ?, ?)
         """, (
             input_text,
             safe,
             json.dumps(violations),
-            RULE_VERSION
+            RULE_VERSION,
+            event_id
         ))
 
         connection.commit()
+
+        return event_id
 
     finally:
         connection.close()

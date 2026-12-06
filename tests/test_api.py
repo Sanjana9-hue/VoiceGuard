@@ -493,3 +493,36 @@ def test_database_stores_rule_version():
 
     assert record is not None
     assert record["rule_version"] == "1.0.0"
+
+def test_database_generates_unique_event_ids():
+    first_marker = f"event_test_{uuid.uuid4().hex}"
+    second_marker = f"event_test_{uuid.uuid4().hex}"
+
+    for marker in [first_marker, second_marker]:
+        response = client.post(
+            "/check-safety",
+            json={"text": marker}
+        )
+        assert response.status_code == 200
+
+    connection = get_connection()
+
+    try:
+        records = connection.execute(
+            """
+            SELECT event_id
+            FROM safety_logs
+            WHERE input_text IN (?, ?)
+            ORDER BY id
+            """,
+            (first_marker, second_marker)
+        ).fetchall()
+    finally:
+        connection.close()
+
+    assert len(records) == 2
+
+    event_ids = [record["event_id"] for record in records]
+
+    assert all(event_ids)
+    assert event_ids[0] != event_ids[1]
