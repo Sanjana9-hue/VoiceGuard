@@ -152,3 +152,11 @@ def test_redact_all_repeated_sensitive_information():
     assert result.count("[PHONE REDACTED]") == 2
     assert "alice@example.com" not in result
     assert "9876543210" not in result
+
+def test_redact_aadhaar_like_number():
+    text = "My Aadhaar number is 2345 6789 0123"
+
+    result = redact_sensitive_data(text)
+
+    assert "2345 6789 0123" not in result
+    assert "[AADHAAR REDACTED]" in result

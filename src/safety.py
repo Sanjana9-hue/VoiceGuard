@@ -4,9 +4,18 @@ EMAIL_PATTERN = r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b'
 
 PHONE_PATTERN = r'(?<!\d)(?:\+91[- ]?)?[6-9]\d{4}[- ]?\d{5}(?!\d)'
 
+AADHAAR_PATTERN = r'(?<!\d)[2-9]\d{3}[- ]?\d{4}[- ]?\d{4}(?!\d)'
+
 
 def check_privacy_leak(text: str):
     violations = []
+
+    if re.search(AADHAAR_PATTERN, text):
+        violations.append({
+            "type": "AADHAAR_LIKE_NUMBER",
+            "severity": "HIGH",
+            "message": "A possible Aadhaar-like number was detected."
+        })
 
     if re.search(EMAIL_PATTERN, text):
         violations.append({
@@ -41,4 +50,18 @@ def redact_sensitive_data(text: str):
         text
     )
 
+    text = re.sub(
+        AADHAAR_PATTERN,
+        "[AADHAAR REDACTED]",
+        text
+    )
+
     return text
+
+def test_detect_aadhaar_like_number():
+    text = "My Aadhaar number is 2345 6789 0123"
+
+    result = check_privacy_leak(text)
+
+    assert result["safe"] is False
+    assert result["violations"][0]["type"] == "AADHAAR_LIKE_NUMBER"
